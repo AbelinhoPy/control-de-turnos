@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { clearSessionCookie, getSession } from '@/lib/auth/session';
 import { dataStore } from '@/lib/data-store';
 
-export async function POST() {
+export async function POST(request: Request) {
   const session = await getSession();
   if (session) {
     dataStore.createAuditLog({
@@ -17,5 +17,5 @@ export async function POST() {
   }
 
   await clearSessionCookie();
-  return NextResponse.json({ success: true });
+  return NextResponse.redirect(new URL('/login', request.url), 303);
 }
