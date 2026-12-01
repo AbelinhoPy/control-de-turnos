@@ -80,14 +80,12 @@ export default function FuncionarioMobilePage() {
 
   const loadCurrentStatus = async () => {
     try {
-      const [meRes, shiftsRes] = await Promise.all([
-        fetch('/api/auth/me'),
-        fetch('/api/shifts'),
-      ]);
-
-      const meData = await meRes.json();
-      const shiftsData = await shiftsRes.json();
-
+      const today = getCurrentDateAsuncion();
+      const yesterday = formatDateAsuncion(new Date(Date.now() - 86_400_000));
+      const range = "startDate=" + yesterday + "&endDate=" + today;
+      const [meRes, shiftsRes, attRes] = await Promise.all([fetch('/api/auth/me'), fetch('/api/shifts?' + range), fetch('/api/attendance?' + range)]);
+      if (!meRes.ok || !shiftsRes.ok || !attRes.ok) throw new Error('Error al cargar la jornada');
+      const [meData, shiftsData, attData] = await Promise.all([meRes.json(), shiftsRes.json(), attRes.json()]);
       if (meData.organization) {
         setOrgWorkplace({
           name: meData.organization.workplaceName,
@@ -98,27 +96,17 @@ export default function FuncionarioMobilePage() {
         });
       }
 
-      const todayAsuncion = getCurrentDateAsuncion();
-      const publishedShifts = (shiftsData.shifts || []).filter((s: { isPublished: boolean }) => s.isPublished);
-      let matchedShift = publishedShifts.find((s: { date: string }) => s.date === todayAsuncion);
-
-      // Si no hay para hoy (ej. en modo demo o fin de semana), tomar el primero publicado
-      if (!matchedShift && publishedShifts.length > 0) {
-        matchedShift = publishedShifts[0];
-      }
-
-      const targetDate = matchedShift ? matchedShift.date : todayAsuncion;
+      const attendances: (AttendanceState & { date: string })[] = attData.attendances || [];
+      const open = attendances.find((item) => item.status === 'EN_CURSO' && item.clockInTime && !item.clockOutTime);
+      const currentAtt = open || attendances.find((item) => item.date === today);
+      const targetDate = currentAtt?.date || today;
       setActiveDate(targetDate);
-
-      // Cargar asistencia de esa fecha operativa
-      const attRes = await fetch(`/api/attendance?startDate=${targetDate}&endDate=${targetDate}`);
-      const attData = await attRes.json();
-      const currentAtt = (attData.attendances || [])[0];
+      const matchedShift = (shiftsData.shifts || []).find((shift: { date: string; isPublished: boolean }) => shift.isPublished && shift.date === targetDate);
 
       if (currentAtt) {
         setAttendance({
           id: currentAtt.id,
-          status: currentAtt.clockOutTime ? 'COMPLETA' : 'EN_CURSO',
+          status: currentAtt.status,
           clockInTime: currentAtt.clockInTime,
           clockOutTime: currentAtt.clockOutTime,
           totalHours: currentAtt.totalHours,
@@ -149,8 +137,8 @@ export default function FuncionarioMobilePage() {
         });
       } else {
         setShiftInfo({
-          code: 'L',
-          name: 'Libre',
+          code: '',
+          name: 'Sin turno programado',
           timeRange: 'Sin turno programado',
           crewName: 'Mi Cuadrilla',
           isPublished: true,
@@ -158,6 +146,7 @@ export default function FuncionarioMobilePage() {
       }
     } catch (e) {
       console.error(e);
+      setErrorMessage('No pudimos cargar tu jornada. Volvé a cargar la página e intentá de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -366,7 +355,7 @@ export default function FuncionarioMobilePage() {
       <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-petroleum-700">
-            Turno Programado para Hoy
+            {activeDate === getCurrentDateAsuncion() ? 'Turno de hoy' : 'Turno anterior en curso'}
           </span>
           <span
             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -379,7 +368,7 @@ export default function FuncionarioMobilePage() {
                 : 'bg-slate-100 text-slate-600'
             }`}
           >
-            {shiftInfo?.code === 'L' ? 'Día Libre' : `Turno ${shiftInfo?.code}`}
+            {shiftInfo?.code === 'L' ? 'Día Libre' : shiftInfo?.code ? "Turno " + shiftInfo.code : "Sin turno"}
           </span>
         </div>
 
@@ -499,7 +488,7 @@ export default function FuncionarioMobilePage() {
       </div>
 
       {/* BOTÓN GIGANTE DE MARCACIÓN PARA CELULAR */}
-      {!isDayOff && !isCompleted && (
+      {(isWorking || (shiftInfo?.code && !isDayOff && attendance.status === 'NO_INICIADA')) && !isCompleted && (
         <div className="pt-2 pb-2">
           <button
             onClick={handleClockButtonClick}
@@ -543,49 +532,6 @@ export default function FuncionarioMobilePage() {
           <HelpCircle className="w-3.5 h-3.5" />
           ¿Tuviste un problema con tu marca? Solicitá una revisión
         </button>
-      </div>
-
-      {/* Simulador de Pruebas de Geocerca (Para Demostración de Aldo Samudio) */}
-      <div className="mt-4 p-3.5 rounded-2xl bg-slate-100/80 border border-slate-200/80 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Simulador de Pruebas GPS (Modo Demo)
-          </span>
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
-            Pruebas rápidas
-          </span>
-        </div>
-        <p className="text-[11px] text-slate-500">
-          Probá cómo reacciona el sistema ante los 3 escenarios reales de geocerca:
-        </p>
-        <div className="grid grid-cols-1 gap-1.5 text-xs">
-          <button
-            type="button"
-            onClick={() => sendAttendanceCoordinates(-25.49648, -54.78965, 15)}
-            className="w-full text-left p-2 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-800 font-semibold transition flex items-center justify-between"
-          >
-            <span>1. Simular GPS en Sede Operativa (Dentro de radio, ±15m)</span>
-            <span className="text-[10px] font-bold bg-emerald-100 px-1.5 py-0.5 rounded text-emerald-800">Válido</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => sendAttendanceCoordinates(-25.51800, -54.78960, 15)}
-            className="w-full text-left p-2 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-800 font-semibold transition flex items-center justify-between"
-          >
-            <span>2. Simular GPS Fuera de Sede (a ~2.4 km de distancia)</span>
-            <span className="text-[10px] font-bold bg-rose-100 px-1.5 py-0.5 rounded text-rose-800">Rechazo</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => sendAttendanceCoordinates(-25.49647, -54.78964, 250)}
-            className="w-full text-left p-2 rounded-xl bg-white border border-amber-200 hover:bg-amber-50 text-amber-800 font-semibold transition flex items-center justify-between"
-          >
-            <span>3. Simular Baja Precisión de Señal (±250m)</span>
-            <span className="text-[10px] font-bold bg-amber-100 px-1.5 py-0.5 rounded text-amber-800">Alerta</span>
-          </button>
-        </div>
       </div>
 
       {/* Modal de Cámara en Vivo (Verificación Fotográfica) */}

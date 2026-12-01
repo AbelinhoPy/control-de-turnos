@@ -22,6 +22,13 @@
       "when": 1795696004304,
       "tag": "0002_lazy_drax",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795696004305,
+      "tag": "0003_gps_anti_spoof",
+      "breakpoints": true
     }
   ]
 }
