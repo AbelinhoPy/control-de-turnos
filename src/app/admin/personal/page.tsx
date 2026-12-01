@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { StaffExitDialog } from '@/components/staff/StaffExitDialog';
 import {
   Users,
   UserPlus,
@@ -14,6 +15,7 @@ import {
   Shield,
   AlertCircle,
   Building2,
+  FileText,
 } from 'lucide-react';
 
 interface StaffUser {
@@ -45,6 +47,7 @@ export default function StaffManagementPage() {
   // Modales
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [exitUser, setExitUser] = useState<StaffUser | null>(null);
   const [selectedUser, setSelectedUser] = useState<StaffUser | null>(null);
 
   // Form states
@@ -138,29 +141,6 @@ export default function StaffManagementPage() {
       alert('Error de conexión al reintentar.');
     } finally {
       setResendingInvite(false);
-    }
-  };
-
-  const handleDeactivate = async (user: StaffUser) => {
-    if (
-      !confirm(
-        `¿Confirmás que querés desactivar a ${user.name}? Perderá acceso inmediato al sistema, pero su historial de turnos y marcaciones se conservará intacto.`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/staff', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'DEACTIVATE', userId: user.id }),
-      });
-      if (res.ok) {
-        loadStaff();
-      }
-    } catch {
-      alert('Error al desactivar.');
     }
   };
 
@@ -366,13 +346,17 @@ export default function StaffManagementPage() {
                         <>
                           {u.isActive ? (
                             <button
-                              onClick={() => handleDeactivate(u)}
+                              onClick={() => setExitUser(u)}
                               title="Dar de baja / Desactivar cuenta"
                               className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
                             >
                               <UserX className="w-3.5 h-3.5" />
                             </button>
                           ) : (
+                            <>
+                              <button type="button" onClick={() => setExitUser(u)} title="Calcular resumen de baja" aria-label="Calcular resumen de baja" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+                                <FileText className="w-3.5 h-3.5" />
+                              </button>
                             <button
                               onClick={() => handleReactivate(u)}
                               title="Reactivar cuenta"
@@ -380,6 +364,7 @@ export default function StaffManagementPage() {
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                             </button>
+                            </>
                           )}
                         </>
                       )}
@@ -391,6 +376,13 @@ export default function StaffManagementPage() {
           </table>
         </div>
       </div>
+
+      {exitUser && (
+        <StaffExitDialog user={exitUser} onClose={() => setExitUser(null)} onDeactivated={() => {
+          setExitUser(null);
+          void loadStaff();
+        }} />
+      )}
 
       {/* Modal Invitar Funcionario */}
       {isInviteOpen && (

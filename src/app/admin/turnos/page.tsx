@@ -13,7 +13,7 @@ import {
   ChevronRight,
   FileSpreadsheet,
 } from 'lucide-react';
-import { getDatesInRange, getShortDayNameEs, getDayNameEs } from '@/lib/time/timezone';
+import { getDatesInRange, getShortDayNameEs, getDayNameEs, getCurrentDateAsuncion, getMonthStartEnd } from '@/lib/time/timezone';
 
 interface ShiftItem {
   id: string;
@@ -38,8 +38,14 @@ interface CrewItem {
 }
 
 export default function ShiftPlanningPage() {
-  const [startDate, setStartDate] = useState('2026-11-01');
-  const [endDate, setEndDate] = useState('2026-11-15');
+  const [month, setMonth] = useState(() => getCurrentDateAsuncion().slice(0, 7));
+  const [period, setPeriod] = useState('Mes completo');
+  const monthRange = getMonthStartEnd(month + '-01');
+  const startDate = period === '2.ª quincena' ? month + '-16' :
+    period === 'Semana 2' ? month + '-08' : monthRange.startDate;
+  const endDate = period === 'Semana 1' ? month + '-07' :
+    period === 'Semana 2' ? month + '-14' :
+    period === '1.ª quincena' ? month + '-15' : monthRange.endDate;
   const [selectedCrew, setSelectedCrew] = useState<string>('ALL');
   const [selectedUser, setSelectedUser] = useState<string>('ALL');
 
@@ -52,29 +58,34 @@ export default function ShiftPlanningPage() {
 
   const dates = getDatesInRange(startDate, endDate);
 
-  const loadData = async () => {
+  const loadData = async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const [shiftsRes, staffRes] = await Promise.all([
-        fetch(`/api/shifts?startDate=${startDate}&endDate=${endDate}`),
-        fetch('/api/staff?includeDeactivated=false'),
+        fetch(`/api/shifts?startDate=${startDate}&endDate=${endDate}`, { signal }),
+        fetch('/api/staff?includeDeactivated=false', { signal }),
       ]);
 
+      if (!shiftsRes.ok || !staffRes.ok) throw new Error("No se pudo cargar el calendario.");
       const shiftsData = await shiftsRes.json();
       const staffData = await staffRes.json();
 
+      if (signal?.aborted) return;
       setShifts(shiftsData.shifts || []);
       setUsers((staffData.staff || []).filter((u: { role: string }) => u.role !== 'ADMIN'));
       setCrews(staffData.crews || []);
     } catch (e) {
-      console.error('Error cargando turnos:', e);
+      if (!signal?.aborted) setPublishMessage('No se pudo cargar el calendario. Reintentá cambiando el período.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    setPublishMessage(null);
+    void loadData(controller.signal);
+    return () => controller.abort();
   }, [startDate, endDate]);
 
   const handleShiftChange = async (userId: string, date: string, shiftCode: string) => {
@@ -168,7 +179,7 @@ export default function ShiftPlanningPage() {
 
           <button
             onClick={handlePublish}
-            disabled={publishing}
+            disabled={publishing || loading}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-petroleum-800 text-white hover:bg-petroleum-900 shadow-sm transition disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5 text-cyan-300" />
@@ -195,74 +206,20 @@ export default function ShiftPlanningPage() {
       {/* Barra de Filtros y Rango de Fechas */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          {/* Preset rápido semana y quincena */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium">
-            <button
-              onClick={() => {
-                setStartDate('2026-11-01');
-                setEndDate('2026-11-07');
-              }}
-              className={`px-2.5 py-1.5 rounded-lg transition ${
-                startDate === '2026-11-01' && endDate === '2026-11-07'
-                  ? 'bg-white text-petroleum-900 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Semana 1
-            </button>
-            <button
-              onClick={() => {
-                setStartDate('2026-11-08');
-                setEndDate('2026-11-14');
-              }}
-              className={`px-2.5 py-1.5 rounded-lg transition ${
-                startDate === '2026-11-08' && endDate === '2026-11-14'
-                  ? 'bg-white text-petroleum-900 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Semana 2
-            </button>
-            <button
-              onClick={() => {
-                setStartDate('2026-11-01');
-                setEndDate('2026-11-15');
-              }}
-              className={`px-2.5 py-1.5 rounded-lg transition ${
-                startDate === '2026-11-01' && endDate === '2026-11-15'
-                  ? 'bg-white text-petroleum-900 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              1ª Quincena
-            </button>
-            <button
-              onClick={() => {
-                setStartDate('2026-11-16');
-                setEndDate('2026-11-30');
-              }}
-              className={`px-2.5 py-1.5 rounded-lg transition ${
-                startDate === '2026-11-16' && endDate === '2026-11-30'
-                  ? 'bg-white text-petroleum-900 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              2ª Quincena
-            </button>
-            <button
-              onClick={() => {
-                setStartDate('2026-11-01');
-                setEndDate('2026-11-30');
-              }}
-              className={`px-2.5 py-1.5 rounded-lg transition ${
-                startDate === '2026-11-01' && endDate === '2026-11-30'
-                  ? 'bg-white text-petroleum-900 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Mes Completo
-            </button>
-          </div>
+          <label className="flex items-center gap-2 text-xs font-medium">
+            Mes y año
+            <input type="month" value={month} onChange={(e) => {
+              if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMonth(e.target.value);
+            }} className="rounded-lg border border-slate-200 px-2 py-1.5" />
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium">
+            Período
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5">
+              {['Mes completo', '1.ª quincena', '2.ª quincena', 'Semana 1', 'Semana 2'].map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
 
           {/* Filtro por Cuadrilla */}
           <div className="flex items-center gap-1.5 text-xs">
