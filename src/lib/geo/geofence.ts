@@ -72,13 +72,10 @@ export function validateGeofence(
   }
 
   const maxAccuracy = config.maxAcceptableAccuracyMeters ?? 120; // Hasta 120 metros de tolerancia en GPS móvil
-  const isAccuracyAcceptable = accuracy <= maxAccuracy;
+  const isAccuracyAcceptable = Number.isFinite(accuracy) && accuracy > 0 && accuracy <= maxAccuracy;
 
   const distanceMeters = calculateDistanceMeters(userCoord, config.center);
-  // Permitimos un margen de tolerancia basado en la precisión del GPS
-  // Si el usuario está a 320m con radio de 300m pero su precisión es de 30m, puede estar dentro.
-  const effectiveTolerance = config.radiusMeters + Math.min(accuracy / 2, 50);
-  const isWithinRadius = distanceMeters <= effectiveTolerance;
+  const isWithinRadius = distanceMeters <= config.radiusMeters;
 
   if (!isAccuracyAcceptable) {
     return {

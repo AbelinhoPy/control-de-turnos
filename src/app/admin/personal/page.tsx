@@ -49,6 +49,7 @@ export default function StaffManagementPage() {
 
   // Form states
   const [inviteName, setInviteName] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteCrewId, setInviteCrewId] = useState('');
   const [inviteLinkGenerated, setInviteLinkGenerated] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export default function StaffManagementPage() {
       const data = await res.json();
       if (res.ok) {
         setInviteLinkGenerated(data.inviteUrl);
+        setLoginEmail(data.loginEmail);
         setEmailDeliveryStatus({
           sent: data.emailSent ?? true,
           message: data.emailError,
@@ -391,14 +393,15 @@ export default function StaffManagementPage() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4">
             <h3 className="text-base font-bold text-slate-900">Invitar Nuevo Funcionario</h3>
             <p className="text-xs text-slate-500">
-              El funcionario recibirá un enlace único para activar su cuenta y crear su contraseña sin registro público.
+              Creá un acceso para el funcionario. Si no tiene correo, el sistema generará su usuario y vos le compartís el enlace de activación.
             </p>
 
             {inviteLinkGenerated ? (
               <div className="space-y-4 pt-2">
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800">
                   <p className="font-bold">¡Invitación creada con éxito!</p>
-                  <p className="mt-1">Compartí este enlace de activación con el funcionario:</p>
+                  <p className="mt-1">Compartí este enlace de activación con el funcionario.</p>
+                  <p className="mt-1 break-all">Usuario para ingresar <strong>{loginEmail}</strong></p>
                 </div>
 
                 {emailDeliveryStatus && !emailDeliveryStatus.sent && (
@@ -462,13 +465,12 @@ export default function StaffManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Correo electrónico</label>
+                  <label className="block text-xs font-medium text-slate-700">Correo real (opcional)</label>
                   <input
                     type="email"
-                    required
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="nelson.benitez@empresa.com.py"
+                    placeholder="Dejá vacío para generar el usuario"
                     className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-petroleum-600"
                   />
                 </div>
