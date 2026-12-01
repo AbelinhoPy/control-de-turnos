@@ -1,6 +1,7 @@
 // src/lib/data-store.ts
 // Capa de acceso unificada para Neon Postgres / Fallback de Demostración Local
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { calculateShiftHours, APP_TIMEZONE, formatDateAsuncion } from './time/timezone';
 
 export interface OrgData {
@@ -1246,7 +1247,7 @@ class DataStoreManager {
     crewId?: string | null;
     invitedByUserId: string;
   }) {
-    const token = `inv_${Math.random().toString(36).substring(2)}${Date.now().toString(36)}`;
+    const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     const inv = {
       id: `inv_${Date.now()}`,
@@ -1265,12 +1266,9 @@ class DataStoreManager {
     return inv;
   }
 
-  public acceptInvitation(token: string, password: string): UserData {
+  public acceptInvitation(token: string, passwordHash: string): UserData {
     const inv = this.getInvitationByToken(token);
     if (!inv) throw new Error('Invitación inválida o expirada');
-
-    const salt = bcrypt.genSaltSync(10);
-    const passwordHash = bcrypt.hashSync(password, salt);
 
     const user = this.createUser({
       organizationId: inv.organizationId,

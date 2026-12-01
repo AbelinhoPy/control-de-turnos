@@ -34,6 +34,7 @@ export async function GET() {
         workplaceLat: org.workplaceLat,
         workplaceLng: org.workplaceLng,
         geofenceRadiusMeters: org.geofenceRadiusMeters,
+        requirePhotoOnClock: org.requirePhotoOnClock,
         nightHourStart: org.nightHourStart,
         nightHourEnd: org.nightHourEnd,
         nightSurchargePercent: org.nightSurchargePercent,

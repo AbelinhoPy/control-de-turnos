@@ -4,7 +4,14 @@ import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
 import { dbService } from '@/lib/db-service';
+import type { UserData } from '@/lib/data-store';
 import { sendInvitationEmail } from '@/lib/email/email-service';
+
+function publicStaffUser(user: UserData | null) {
+  if (!user) return null;
+  const { passwordHash, ...profile } = user;
+  return profile;
+}
 
 export async function GET(request: Request) {
   try {
@@ -18,9 +25,7 @@ export async function GET(request: Request) {
 
     const staff = await dbService.listUsers(session.organizationId, includeDeactivated);
     const crews = await dbService.listCrews(session.organizationId);
-    const invitations = await dbService.listInvitations(session.organizationId);
-
-    return NextResponse.json({ staff, crews, invitations });
+    return NextResponse.json({ staff: staff.map(publicStaffUser), crews });
   } catch (error: any) {
     if (error?.code === 'DB_NOT_CONFIGURED') {
       return NextResponse.json({ error: error.message }, { status: 503 });
@@ -130,6 +135,13 @@ export async function POST(request: Request) {
       });
     }
 
+    if (['UPDATE', 'DEACTIVATE', 'REACTIVATE'].includes(action)) {
+      const user = typeof userId === 'string' ? await dbService.getUser(userId) : null;
+      if (!user || user.organizationId !== session.organizationId || user.role !== 'FUNCIONARIO') {
+        return NextResponse.json({ error: 'Funcionario no encontrado.' }, { status: 404 });
+      }
+    }
+
     // 2. Modificar funcionario
     if (action === 'UPDATE') {
       if (!userId) {
@@ -144,7 +156,7 @@ export async function POST(request: Request) {
         documentNumber,
       });
 
-      return NextResponse.json({ success: true, user: updated });
+      return NextResponse.json({ success: true, user: publicStaffUser(updated) });
     }
 
     // 3. Desactivar funcionario (Baja inmediata)
@@ -159,7 +171,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         message: `${user?.name || 'El funcionario'} ha sido dado de baja. Su sesión activa ha sido revocada inmediatamente y su historial se conserva íntegro.`,
-        user,
+        user: publicStaffUser(user),
       });
     }
 
@@ -173,7 +185,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         message: `${updated?.name || 'El funcionario'} ha sido reactivado exitosamente.`,
-        user: updated,
+        user: publicStaffUser(updated),
       });
     }
 

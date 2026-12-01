@@ -48,6 +48,7 @@ export default function StaffManagementPage() {
   const [selectedUser, setSelectedUser] = useState<StaffUser | null>(null);
 
   // Form states
+  const [inviting, setInviting] = useState(false);
   const [inviteName, setInviteName] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -83,6 +84,8 @@ export default function StaffManagementPage() {
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inviting) return;
+    setInviting(true);
     try {
       const res = await fetch('/api/staff', {
         method: 'POST',
@@ -108,6 +111,8 @@ export default function StaffManagementPage() {
       }
     } catch {
       alert('Error de conexión.');
+    } finally {
+      setInviting(false);
     }
   };
 
@@ -501,9 +506,10 @@ export default function StaffManagementPage() {
                   </button>
                   <button
                     type="submit"
+                    disabled={inviting}
                     className="px-4 py-2 rounded-xl text-xs font-semibold bg-petroleum-800 text-white hover:bg-petroleum-900 transition shadow-sm"
                   >
-                    Generar enlace de invitación
+                    {inviting ? 'Generando enlace...' : 'Generar enlace de invitación'}
                   </button>
                 </div>
               </form>

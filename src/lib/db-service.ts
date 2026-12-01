@@ -1502,13 +1502,13 @@ export class DatabaseService {
     invitedByUserId: string;
   }): Promise<{ id: string; token: string; expiresAt: Date }> {
     assertDatabaseAvailable();
+    if (!isDatabaseConnected() && isDemoModeEnabled()) {
+      const inv = dataStore.createInvitation({ ...data, role: data.role as 'ADMIN' | 'FUNCIONARIO' });
+      return { id: inv.id, token: inv.token, expiresAt: new Date(inv.expiresAt) };
+    }
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000); // 7 días
     const newId = `inv_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-
-    if (!isDatabaseConnected() && isDemoModeEnabled()) {
-      return { id: newId, token, expiresAt };
-    }
 
     await db.insert(schema.invitations).values({
       id: newId,
@@ -1529,17 +1529,8 @@ export class DatabaseService {
   async getInvitationByToken(token: string) {
     assertDatabaseAvailable();
     if (!isDatabaseConnected() && isDemoModeEnabled()) {
-      return {
-        id: 'mock_inv_token',
-        email: 'invitado.demo@empresa.com.py',
-        name: 'Funcionario Invitado',
-        role: 'FUNCIONARIO',
-        crewId: 'crew_a',
-        organizationId: 'org_mepy_2026',
-        token,
-        expiresAt: new Date(Date.now() + 3600000),
-        acceptedAt: null,
-      };
+      const inv = dataStore.getInvitationByToken(token);
+      return inv ? { ...inv, expiresAt: new Date(inv.expiresAt) } : null;
     }
 
     const [inv] = await db
@@ -1577,17 +1568,7 @@ export class DatabaseService {
   async acceptInvitation(token: string, passwordHash: string): Promise<UserData> {
     assertDatabaseAvailable();
     if (!isDatabaseConnected() && isDemoModeEnabled()) {
-      return this.createUser({
-        id: `user_${Date.now()}`,
-        organizationId: 'org_mepy_2026',
-        name: 'Funcionario Invitado',
-        email: 'invitado.demo@empresa.com.py',
-        passwordHash,
-        role: 'FUNCIONARIO',
-        crewId: 'crew_a',
-        baseDailyWage: 100000,
-        isActive: true,
-      });
+      return dataStore.acceptInvitation(token, passwordHash);
     }
 
     const inv = await this.getInvitationByToken(token);

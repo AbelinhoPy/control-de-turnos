@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { getSession } from '@/lib/auth/session';
-import { dataStore } from '@/lib/data-store';
+import { dbService } from '@/lib/db-service';
 import {
-  formatDateAsuncion,
   formatTimeAsuncion,
-  getNowInAsuncion,
+  getCurrentDateAsuncion,
   formatFullDateEs,
 } from '@/lib/time/timezone';
 import {
@@ -24,19 +23,18 @@ export default async function AdminDashboardPage() {
   const session = await getSession();
   if (!session) return null;
 
-  const todayStr = '2026-11-08'; // Fecha de demostración rica en eventos (o fecha actual)
-  const org = dataStore.getOrganization(session.organizationId);
-  const users = dataStore.listUsers(session.organizationId, false).filter((u) => u.role !== 'ADMIN');
-  const crews = dataStore.listCrews(session.organizationId);
-  const todayShifts = dataStore.listShifts(session.organizationId, {
-    startDate: todayStr,
-    endDate: todayStr,
-  });
-  const todayAttendances = dataStore.listAttendances(session.organizationId, {
-    startDate: todayStr,
-    endDate: todayStr,
-  });
-  const incidents = dataStore.listIncidents(session.organizationId, 'PENDING');
+  const todayStr = getCurrentDateAsuncion();
+  const orgId = session.organizationId;
+  const range = { startDate: todayStr, endDate: todayStr };
+  const [org, staff, crews, todayShifts, todayAttendances, incidents] = await Promise.all([
+    dbService.getOrganization(orgId),
+    dbService.listUsers(orgId, false),
+    dbService.listCrews(orgId),
+    dbService.listShifts(orgId, { ...range, onlyPublished: true }),
+    dbService.listAttendances(orgId, range),
+    dbService.listAttendanceIncidents(orgId, 'PENDING'),
+  ]);
+  const users = staff.filter((u) => u.role === 'FUNCIONARIO');
 
   // Métricas clave "de un vistazo":
   // 1. Quién tenía que venir: programados que no tienen turno libre
