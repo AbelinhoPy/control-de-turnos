@@ -310,10 +310,11 @@ async function seed() {
       });
   }
 
-  // 3. Generar turnos publicados para el mes actual (noviembre 2026)
-  const currentYear = 2026;
-  const currentMonth = 11;
-  const daysInMonth = 30;
+  // 3. Generar turnos publicados para el mes actual (diciembre 2026 o mes vigente)
+  const nowRef = new Date();
+  const currentYear = nowRef.getFullYear();
+  const currentMonth = nowRef.getMonth() + 1;
+  const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
 
   for (const staff of operationalStaff.filter((s) => s.isActive)) {
     for (let day = 1; day <= daysInMonth; day++) {
